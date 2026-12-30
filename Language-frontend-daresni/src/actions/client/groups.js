@@ -1,10 +1,8 @@
 "use server"
-import { data } from "autoprefixer";
 import axios from "axios";
 import { cookies } from "next/headers";
 import _axios from "@/lib/axios-config";
 import { auth } from "@/auth";
-import { error } from "console";
 
 import { _fetchWithToken } from "@/lib/fetch-api";
 import { _fetch } from "@/lib/fetch-api";
@@ -14,7 +12,6 @@ import { revalidatePath, revalidateTag } from "next/cache";
 export const CreateSessionCem=async(body) =>{
     try{
       const res=await _axios.post('http://localhost:3002/session/createGroupContainerCem',body)
-      console.log(res.data)
       return res.data
       
     }catch(err){
@@ -28,10 +25,9 @@ export const CreateSessionCem=async(body) =>{
   export const CreateSessionLycee=async(body) =>{
     try{
       const res=await _axios.post('http://localhost:3002/session/createGroupContainerLycee',body)
-      console.log(res.data)
       return res.data
     }catch(err){
-      console.log(err)
+      console.error(err.message)
     }
   }
   
@@ -40,10 +36,9 @@ export const CreateSessionCem=async(body) =>{
   export const getAllGroupCOntainer=async() =>{
     try{
       let res = await _axios.get('http://localhost:3006/group-container/getGroupcontainer');
-      console.log(res.data)
       return res.data
     }catch(err){
-      console.log(err)
+      console.error(err.message)
     }
   }
 
@@ -53,7 +48,7 @@ export const CreateSessionCem=async(body) =>{
 
       return res.data
     }catch(err){
-      console.log(err)
+      console.error(err.message)
     }
   }
    //localhost:3001/session/groupContainerForProf
@@ -69,7 +64,7 @@ export const CreateSessionCem=async(body) =>{
         data:res
       }
     }catch(err){
-      console.log(err)
+      console.error(err.message)
     }
   }
 
@@ -80,7 +75,7 @@ export const CreateSessionCem=async(body) =>{
       const res=await _axios.post(`http://localhost:3002/group/createGroup/${idGC}`,body)
       return res.data
     }catch(err){
-      console.log(err)
+      console.error(err.message)
     }
   }
 
@@ -90,7 +85,7 @@ export const CreateSessionCem=async(body) =>{
       const res=await _axios.get(`http://localhost:3002/session/groupContainer/${idGC}`)
 
     }catch(err){
-      console.log(err)
+      console.error(err.message)
     }
   }
 
@@ -100,7 +95,7 @@ export const CreateSessionCem=async(body) =>{
       const res=await _axios.get(`http://localhost:3002/group/profGroup/${idGC}`)
       return res.data
     }catch(err){
-      console.log(err)
+      console.error(err.message)
     }
   }
 
@@ -110,7 +105,7 @@ export const CreateSessionCem=async(body) =>{
       const res=await _axios.get(`http://localhost:3002/group/profPlaning`)
       return res.data
     }catch(err){
-      console.log(err)
+      console.error(err.message)
     }
   }
 
@@ -118,21 +113,19 @@ export const CreateSessionCem=async(body) =>{
  export const validateSession=async(idGC) =>{
   try{
     const res=await axios.post(`http://localhost:3002/session/validateGroupContainer/${idGC}`)
-    console.log(res.data)
     return res.data
   }catch(err){
-    console.log(err)
+    console.error(err.message)
   }
 }
 
 export const getSessionFillter=async(body) =>{
   try{
     const res=await _axios.post(`http://localhost:3006/group-container/getgc`,body)
-    console.log(res.data)
     return res.data
 
   }catch(err){
-    console.log(err)
+    console.error(err.message)
   }
 }
 
@@ -140,10 +133,9 @@ export const getSessionFillter=async(body) =>{
 export const getAllTheGroupOfSession=async(idGC) =>{
   try{
     const res=await _axios.get(`http://localhost:3002/session/sessiongroups/${idGC}`)
-    console.log(res.data)
     return res.data
   }catch(err){
-    console.log(error.message)
+    console.error(err.message)
   }
 }
 
@@ -152,7 +144,7 @@ export const getAllTheGroupOfStudent=async(idGC) =>{
     const res=await _axios.get(`http://localhost:3002/group/studentGroups`)
     return res.data
   }catch(err){
-    console.log(error.message)
+    console.error(err.message)
   }
 }
 
@@ -161,17 +153,16 @@ export const getStudentPlaning=async(idGC) =>{
     const res=await _axios.get(`http://localhost:3002/group/studentPlaning`)
     return res.data
   }catch(err){
-    console.log(error.message)
+    console.error(err.message)
   }
 }
 
 export const getUserInfo=async(idGC) =>{
   try{
     const res=await _axios.get(`http://localhost:3001/auth/getInfoUser`)
-    console.log(res.data)
     return res.data
   }catch(err){
-    console.log(error.message)
+    console.error(err.message)
   }
 }
 //http://localhost:3001/auth/getInfoUser

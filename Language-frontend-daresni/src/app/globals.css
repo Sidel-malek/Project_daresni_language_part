@@ -72,11 +72,6 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: 'NATS', sans-serif;
-    
-  
-    
   }
   
 }
-@import url('https://fonts.cdnfonts.com/css/nats');

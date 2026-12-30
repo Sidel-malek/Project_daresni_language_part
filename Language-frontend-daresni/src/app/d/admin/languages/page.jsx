@@ -1,50 +1,32 @@
-"use client";
-import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { FaPlus } from "react-icons/fa";
+import { getLevels } from "@/actions/client/language";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
-  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import Link from "next/link";
-import { FaPlus } from "react-icons/fa";
-import { Button } from "@/components/ui/button";
-import { useRouter } from "next/navigation";
-import { getLevels } from "@/actions/client/language";
+import { languageLabel, subjectLabel } from "@/lib/languages";
 
-export default function Page() {
-  const router = useRouter();
-  const [languages, setLanguages] = useState([]);
-
-  useEffect(() => {
-    const fetchDataFromApi = async () => {
-      try {
-        const responseData = await getLevels();
-        setLanguages(responseData || []);  // Fallback to empty array
-      } catch (error) {
-        console.error("Failed to fetch languages:", error);
-      }
-    };
-
-    fetchDataFromApi();
-  }, []);
+export default async function Page() {
+  const levels = await getLevels();
 
   return (
     <div>
       <div className="flex gap-3 flex-wrap items-center justify-between mb-8">
         <h1 className="font-bold text-xl">Liste des langues</h1>
-        <Link href="/d/admin/languages/new">
-          <Button className="gap-2">
+        <Button className="gap-2" asChild>
+          <Link href="/d/admin/languages/new">
             <FaPlus /> Ajouter
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
       <hr />
       <Table>
-        <TableCaption>La liste des langues</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead>Langue</TableHead>
@@ -54,25 +36,34 @@ export default function Page() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {languages.map((item) => (
-            <TableRow key={item.idLang}>
-              <TableCell>{item.language}</TableCell>
-              <TableCell>{item.name}</TableCell>
-              <TableCell>{item.linguistic}</TableCell>
-              <TableCell className="text-right flex justify-end gap-4">
-                <Link href={`/d/admin/languages/${item.idLang}/${item.name}/submissions`} aria-disabled>
-                  <Button variant="link" className="px-0">
-                    Submissions
+          {levels?.map((item) => {
+            const base = `/d/admin/languages/${item.idLang}`;
+            const name = encodeURIComponent(item.name);
+            return (
+              <TableRow key={`${item.idLang}-${item.name}`}>
+                <TableCell>{languageLabel(item.language)}</TableCell>
+                <TableCell>{item.name}</TableCell>
+                <TableCell>{subjectLabel(item.linguistic)}</TableCell>
+                <TableCell className="text-right space-x-4 whitespace-nowrap">
+                  <Button variant="link" className="px-0" asChild>
+                    <Link href={`${base}/${name}/submissions`}>Soumissions</Link>
                   </Button>
-                </Link>
-                <Link href={`/d/admin/languages/${item.idLang}?levelName=${item.name}`}>
-                  <Button>Modifier</Button>
-                </Link>
-              </TableCell>
-            </TableRow>
-          ))}
+                  <Button asChild>
+                    <Link href={`${base}?levelName=${name}`}>Modifier</Link>
+                  </Button>
+                </TableCell>
+              </TableRow>
+            );
+          })}
         </TableBody>
       </Table>
+      {!levels?.length && (
+        <p className="text-center text-sm text-gray-500 mt-8">
+          {levels
+            ? "Aucune langue pour le moment. Cliquez sur « Ajouter » pour commencer."
+            : "Impossible de charger les langues. Réessayez dans un instant."}
+        </p>
+      )}
     </div>
   );
 }

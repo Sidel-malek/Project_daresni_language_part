@@ -1,7 +1,9 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
@@ -26,6 +28,15 @@ export class UserService {
     private readonly jwtService: JwtService,
   ) {
   }
+  // seul le propriétaire du compte ou un admin peut le modifier
+  private async assertSelfOrAdmin(requesterId: string, ownerId: unknown) {
+    if (ownerId && String(ownerId) === requesterId) return;
+    const requester = await this.userModel.findById(requesterId);
+    if (requester?.role !== 'admin') {
+      throw new ForbiddenException('Forbidden');
+    }
+  }
+
 // delete prof or student by deleting user (delete cascading)
   async deleteUser(userId: string): Promise<void> {
     const user = await this.userModel.findById(userId);
@@ -71,7 +82,10 @@ export class UserService {
   async updateProf(
     profId: string,
     updateProfDto: UpdateProfDto,
+    requesterId: string,
   ): Promise<Prof> {
+    const existing = await this.profModel.findById(profId);
+    await this.assertSelfOrAdmin(requesterId, existing?.user);
     const prof = await this.profModel.findByIdAndUpdate(profId, updateProfDto, {
       new: true,
     });
@@ -84,7 +98,10 @@ export class UserService {
   async updateStudent(
     studentId: string,
     updateStudentDto: UpdateStudentDto,
+    requesterId: string,
   ): Promise<Student> {
+    const existing = await this.studentModel.findById(studentId);
+    await this.assertSelfOrAdmin(requesterId, existing?.user);
     const student = await this.studentModel.findByIdAndUpdate(
       studentId,
       updateStudentDto,
@@ -98,8 +115,17 @@ export class UserService {
   async updateUser(
     userId: string,
     updateUserDto: UpdateUserDto,
+    requesterId: string,
   ): Promise<User> {
+    await this.assertSelfOrAdmin(requesterId, userId);
     const { password, ...rest } = updateUserDto;
+
+    if (rest.email) {
+      const owner = await this.userModel.findOne({ email: rest.email });
+      if (owner && owner.id !== userId) {
+        throw new ConflictException('User with this email already exists');
+      }
+    }
 
     let hashedPassword: string | undefined;
     if (password) {
@@ -115,7 +141,9 @@ export class UserService {
       throw new NotFoundException('User not found');
     }
 
-    await this.updateProfileEmail(userId, updateUserDto.email);
+    if (updateUserDto.email) {
+      await this.updateProfileEmail(userId, updateUserDto.email);
+    }
 
     return user;
   }
@@ -139,17 +167,26 @@ export class UserService {
   }
 // search for prof by name or familyname
   async searchForProf(query: string): Promise<Prof[]> {
-    const regex = new RegExp(query, 'i');
+    // le texte est échappé : pas d'expression régulière fournie par le client
+    const regex = new RegExp(
+      String(query ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      'i',
+    );
 
     const results = await this.profModel.find({
       $or: [{ name: regex }, { familyname: regex }],
-    });
+    }).select('name familyname picture about');
 
     return results;
   }
 // fetch prof details for sessions
   async profDetails(token: string): Promise<any> {
-    const decodedToken = this.jwtService.decode(token);
+    let decodedToken: { id: string };
+    try {
+      decodedToken = this.jwtService.verify(token.replace(/^Bearer /i, ''));
+    } catch {
+      throw new UnauthorizedException('Invalid token');
+    }
     const prof = await this.profModel
       .findOne({ user: decodedToken.id })
       .select('name familyname picture about phone email')

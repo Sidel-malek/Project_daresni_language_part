@@ -1,131 +1,97 @@
 "use client";
 
-import { zodResolver } from "@hookform/resolvers/zod";
+import { Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useFormStatus } from "react-dom";
-import { Button } from "@/components/ui/button";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useToast } from "@/components/ui/use-toast";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
 import { GetUserType } from "@/actions/client/auth";
 import { authenticate } from "@/actions/server/auth";
-import { useState } from "react";
+import TextField from "@/components/TextField";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { useToast } from "@/components/ui/use-toast";
+
 const formSchema = z.object({
-  email: z.string().email("email is not valid."),
-  password: z.string().min(6, {
-    message: "password must be at least 6 characters.",
-  }),
+  email: z.string().email("Email invalide"),
+  password: z.string().min(6, "6 caractères minimum"),
 });
 
-export default function page() {
-  const form = useForm({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      email: "",
-      password: "",
-    },
-  });
-  const [isLoading, setIsLoading] = useState(false);
-  const { toast } = useToast();
+const HOMES = { student: "/d/student", admin: "/d/admin" };
 
-  const router = useRouter();
-  const params = useSearchParams();
-
-  async function LoginUser(values) {
-    setIsLoading(true);
-    try {
-      let result = await authenticate(values);
-      if (result.success) onSigninSuccess();
-      else
-        toast({
-          title: "Signin Failed",
-          variant: "destructive",
-        });
-    } catch (error) {
-      toast({
-        title: "Signin Failed",
-        variant: "destructive",
-      });
-    }
-    setIsLoading(false);
+// Page demandée avant la connexion : seulement sur ce site et dans l'espace du rôle
+function destination(role, callbackUrl) {
+  const home = HOMES[role];
+  if (!callbackUrl) return home;
+  try {
+    const { origin, pathname, search } = new URL(callbackUrl, window.location.origin);
+    const allowed =
+      pathname.startsWith(home) || (role === "student" && pathname.startsWith("/languages/"));
+    return origin === window.location.origin && allowed ? pathname + search : home;
+  } catch {
+    return home;
   }
+}
 
-  const onSigninSuccess = async () => {
-    toast({
-      title: "Signin Successful",
-    });
-    const type = await GetUserType();
-    
-    let callback = params.get("source");
-    if (!callback) {
-      switch (type) {
-        case "student":
-          callback = "/d/student";
-          break;
-        case "admin":
-          callback = "/d/admin";
-          break;
-        default:
-          callback = "/signin";
-          break;
-      }
-    }
-    router.push(callback);
-  };
-
+// useSearchParams() impose une limite Suspense pour le rendu statique
+export default function Page() {
   return (
-    <Form {...form}>
-      <form className="space-y-8 " onSubmit={form.handleSubmit(LoginUser)}>
-        <FormField
-          control={form.control}
-          name="email"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Email</FormLabel>
-              <FormControl>
-                <Input
-                  type="email"
-                  placeholder="email@example.com"
-                  {...field}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="password"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Password</FormLabel>
-              <FormControl>
-                <Input type="password" placeholder="password" {...field} />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <LoginButton pending={isLoading} />
-      </form>
-    </Form>
+    <Suspense>
+      <SigninForm />
+    </Suspense>
   );
 }
 
-function LoginButton({ pending }) {
+function SigninForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const { toast, dismiss } = useToast();
+  const form = useForm({
+    resolver: zodResolver(formSchema),
+    defaultValues: { email: "", password: "" },
+  });
+  const { isSubmitting } = form.formState;
+
+  const fail = (description) =>
+    toast({ title: "Connexion impossible", description, variant: "destructive" });
+
+  async function onSubmit(values) {
+    dismiss();
+    try {
+      const result = await authenticate(values);
+      if (!result?.success) return fail("Email ou mot de passe incorrect.");
+
+      const role = await GetUserType();
+      if (!HOMES[role]) return fail("Aucun espace n'est disponible pour ce compte.");
+      router.push(destination(role, params.get("callbackUrl")));
+      router.refresh();
+    } catch {
+      fail("Le serveur ne répond pas, veuillez réessayer.");
+    }
+  }
+
   return (
-    <Button className="mt-4 w-full" aria-disabled={pending}>
-      {pending ? "Loading" : "Login"}
-    </Button>
+    <Form {...form}>
+      <form className="space-y-8" noValidate onSubmit={form.handleSubmit(onSubmit)}>
+        <TextField
+          control={form.control}
+          name="email"
+          label="Email"
+          type="email"
+          placeholder="nom@exemple.com"
+          autoComplete="email"
+        />
+        <TextField
+          control={form.control}
+          name="password"
+          label="Mot de passe"
+          type="password"
+          autoComplete="current-password"
+        />
+        <Button className="w-full" disabled={isSubmitting}>
+          {isSubmitting ? "Connexion..." : "Se connecter"}
+        </Button>
+      </form>
+    </Form>
   );
 }

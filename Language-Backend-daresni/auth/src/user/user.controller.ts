@@ -5,6 +5,7 @@ import { Prof } from 'src/schemas/Prof.schema';
 import { Student } from 'src/schemas/Student.schema';
 import { createAdminDto } from 'src/auth/DTO/CreateAdminDTO';
 import { AdminGuard } from 'src/Guards/AdminGuard';
+import { JwtAuthGuard } from 'src/Guards/JwtAuthGuard';
 import { UpdateProfDto } from 'src/auth/DTO/UpdateProf.dto';
 import { UpdateStudentDto } from 'src/auth/DTO/UpdateStudent.dto';
 
@@ -22,7 +23,7 @@ export class UserController {
       await this.userService.deleteUser(userId);
     }
     // get all profs
-    //@UseGuards(AdminGuard)
+    @UseGuards(AdminGuard)
     @Get('profs')
     async getProfs(): Promise<Prof[]> {
       return this.userService.getProfs();
@@ -34,25 +35,29 @@ export class UserController {
     async getStudents(): Promise<Student[]> {
       return this.userService.getStudents();
     }
-    // create admin account
+    // create admin account (le premier : npm run create-admin)
+    @UseGuards(AdminGuard)
     @Post('admin')
     async createAdmin(@Body() createAdminDto: createAdminDto): Promise<User> {
       return this.userService.createAdmin(createAdminDto);
     }
     //update prof
+    @UseGuards(JwtAuthGuard)
     @Put('prof/:id')
-    async updateProf(@Param('id') profId: string, @Body() updateProfDto: UpdateProfDto): Promise<Prof> {
-      return this.userService.updateProf(profId, updateProfDto);
+    async updateProf(@Param('id') profId: string, @Body() updateProfDto: UpdateProfDto, @Req() request: any): Promise<Prof> {
+      return this.userService.updateProf(profId, updateProfDto, request.user.id);
     }
     // update student
+    @UseGuards(JwtAuthGuard)
     @Put('student/:id')
-    async updateStudent(@Param('id') studentId: string, @Body() updateStudentDto: UpdateStudentDto): Promise<Student> {
-      return this.userService.updateStudent(studentId, updateStudentDto);
+    async updateStudent(@Param('id') studentId: string, @Body() updateStudentDto: UpdateStudentDto, @Req() request: any): Promise<Student> {
+      return this.userService.updateStudent(studentId, updateStudentDto, request.user.id);
     }
     //update user
+    @UseGuards(JwtAuthGuard)
     @Put(':id')
-  async updateUser(@Param('id') userId: string, @Body() updateUserDto: UpdateUserDto): Promise<User> {
-    return this.userService.updateUser(userId, updateUserDto);
+  async updateUser(@Param('id') userId: string, @Body() updateUserDto: UpdateUserDto, @Req() request: any): Promise<User> {
+    return this.userService.updateUser(userId, updateUserDto, request.user.id);
   }
   
   //Activate prof account by admin

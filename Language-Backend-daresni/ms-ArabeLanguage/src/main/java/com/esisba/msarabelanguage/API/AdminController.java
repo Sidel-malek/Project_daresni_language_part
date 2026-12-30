@@ -237,6 +237,7 @@ public ResponseEntity<String> addLevel(@RequestParam("level") String levelJson, 
                     List<Level> newLevels = new ArrayList<>();
                     newLevels.add(newLevel);
                     newLanguage.setLevels(newLevels);
+                    newLanguage.setStudentInfos(new ArrayList<>());
                     languageRepository.save(newLanguage);
 
                     Optional<Level> levelToRemove = language.getLevels().stream()
@@ -454,6 +455,26 @@ public ResponseEntity<String> addLevel(@RequestParam("level") String levelJson, 
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("An error occurred while upgrading the level: " + e.getMessage());
         }
+    }
+
+    //7 reject a submission : the student stays in the level and can upload a new solution
+    @PostMapping("{idLang}/submissions/{idStudent}/reject")
+    public ResponseEntity<String> rejectSubmission(@PathVariable("idStudent") String idStudent, @PathVariable("idLang") String idLang) {
+        Language language = languageRepository.findByIdLang(idLang);
+        if (language == null || language.getStudentInfos() == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Language not found");
+        }
+
+        Optional<StudentInfo> submission = language.getStudentInfos().stream()
+                .filter(info -> info.getIdStudent().equalsIgnoreCase(idStudent) && info.getSolutionFile() != null)
+                .findFirst();
+        if (!submission.isPresent()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Submission not found");
+        }
+
+        submission.get().setSolutionFile(null);
+        languageRepository.save(language);
+        return ResponseEntity.ok("Submission rejected");
     }
 
 

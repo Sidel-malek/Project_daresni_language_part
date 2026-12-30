@@ -14,6 +14,9 @@ public interface StudentProxy {
     @GetMapping("/auth/user")
     StudentAuth getEtudiant(@RequestHeader("Authorization") String token);
 
+    @GetMapping("/auth/userRole")
+    String getRole(@RequestHeader("Authorization") String token);
+
     @GetMapping("/auth/getInfoUser")
     StudentAuthInfo getEtudiantInfo(@RequestHeader("Authorization") String token);
 }

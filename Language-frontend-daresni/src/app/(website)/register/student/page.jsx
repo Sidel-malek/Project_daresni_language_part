@@ -1,60 +1,39 @@
 "use client";
 
-import { z } from "zod";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm } from "react-hook-form";
-import { Button } from "@/components/ui/button";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { sigupStudent } from "@/actions/client/auth";
-import { useToast } from "@/components/ui/use-toast";
 import { useState } from "react";
 import Link from "next/link";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { sigupStudent } from "@/actions/client/auth";
+import RadioCards from "@/components/RadioCards";
+import TextField from "@/components/TextField";
+import { Button } from "@/components/ui/button";
+import { Form } from "@/components/ui/form";
+import { useToast } from "@/components/ui/use-toast";
+import {
+  LEVEL_OPTIONS,
+  MAJOR_OPTIONS,
+  samePasswords,
+  studentFields,
+  yearOptions,
+} from "@/lib/student";
+
 const formSchema = z
   .object({
-    name: z.string().min(2).max(50),
-    familyname: z.string().min(2).max(50),
-
-    phone: z.string().min(10).max(10),
-    email: z.string().email(),
-    level: z.enum(["cem", "lycee"], {
-      required_error: "You need to select a notification type.",
-    }),
-    year: z.enum(["1", "2", "3", "4"], {
-      required_error: "You need to select a notification type.",
-    }),
-    major: z.enum(["math", "science", "lettre", "gestion"], {
-      required_error: "You need to select a notification type.",
-    }),
-    password: z.string().min(6).max(50),
-    password2: z.string().min(6),
+    ...studentFields,
+    password: z.string().min(6, "6 caractères minimum").max(50),
+    password2: z.string(),
   })
-  .superRefine(({ password2, password }, ctx) => {
-    if (password2 !== password) {
-      ctx.addIssue({
-        code: "custom",
-        message: "The passwords did not match",
-        path: ["password2"],
-      });
-    }
-  });
+  .superRefine(samePasswords);
 
-export default function page() {
-  const [step, setStep] = useState(0);
-  const [loading, setLoading] = useState(false);
+const IDENTITY = ["name", "familyname", "phone", "email", "password", "password2"];
+
+export default function Page() {
+  const router = useRouter();
   const { toast } = useToast();
-  // 1. Define your form.
+  const [step, setStep] = useState(0);
   const form = useForm({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -69,409 +48,118 @@ export default function page() {
       year: "1",
     },
   });
-  // 2. Define a submit handler.
+  const { control, formState } = form;
+  const level = form.watch("level");
+  // la spécialité ne concerne que le lycée
+  const lastStep = level === "cem" ? 2 : 3;
 
-  const router=useRouter()
-  async function onSubmit(values) {
-    setLoading(true);
-    delete values.password2;
-  
-    try {
-    sigupStudent({ ...values, phone: parseInt(values.phone) });
-      router.push('/signin');
-      toast({
-        title: "Sign up Successful",
-        description: "Verifier votre email pour le lien de validation",
-      });
-    } catch (error) {
-      toast({
-        title: "Sign up Failed",
-        description: "something went wrong",
+  async function onSubmit({ password2, ...values }) {
+    const result = await sigupStudent({ ...values, phone: Number(values.phone) });
+    if (!result.success)
+      return toast({
+        title: "Inscription impossible",
+        description: result.message,
         variant: "destructive",
       });
-    }
-  
-    setLoading(false);
+    toast({ title: "Compte créé", description: "Vous pouvez maintenant vous connecter." });
+    router.push("/signin");
   }
-  
 
+  // Entrée ou bouton : avancer d'une étape, et envoyer seulement à la dernière
+  async function next(event) {
+    event.preventDefault();
+    if (step === 0 && !(await form.trigger(IDENTITY))) return;
+    if (step < lastStep) return setStep(step + 1);
+    await form.handleSubmit(onSubmit)();
+  }
 
-  const goNext = (step) => {
-    form
-      .trigger([
-        "name",
-        "familyname",
-        "email",
-        "phone",
-        "password",
-        "password2",
-      ])
-      .then((isValid) => {
-        if (isValid) {
-          setStep(step);
-        }
-      });
-  };
+  const titles = [
+    ["Inscription", "Entrez vos informations pour créer votre compte."],
+    ["Dites-nous en plus sur vous", "Quel est votre niveau scolaire ?"],
+    ["Dites-nous en plus sur vous", "En quelle année êtes-vous ?"],
+    ["Dites-nous en plus sur vous", "Quelle est votre spécialité ?"],
+  ];
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 mb-12">
-        <div className={step == 0 ? "block" : "hidden"}>
-          <h1 className="text-4xl mt-[35px]">Signup</h1>
-          <p className="text-[13px] text-[#A3A9AF] mt-[23px]">
-            Entrez vos détails ci-dessous pour créer votre compte et commencer
+      <form onSubmit={next} noValidate className="space-y-8 mb-12">
+        <div>
+          <h1 className="text-4xl">{titles[step][0]}</h1>
+          <p className="text-sm text-gray-500 mt-4">
+            {titles[step][1]} (étape {step + 1} sur {lastStep + 1})
           </p>
-          <div className="justify-content-start grid md:grid-cols-2 gap-x-16 gap-y-7 mt-[54px] text-sm">
-            <FormField
-              control={form.control}
-              name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Nom</FormLabel>
-                  <FormControl>
-                    <Input placeholder="John" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="familyname"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>familyname</FormLabel>
-                  <FormControl>
-                    <Input placeholder="John" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
+        </div>
+
+        {step === 0 && (
+          <div className="grid md:grid-cols-2 gap-x-16 gap-y-7">
+            <TextField control={control} name="name" label="Prénom" autoComplete="given-name" />
+            <TextField control={control} name="familyname" label="Nom" autoComplete="family-name" />
+            <TextField
+              control={control}
               name="phone"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>numero telephone</FormLabel>
-                  <FormControl>
-                    <Input type="number" placeholder="John" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label="Téléphone"
+              type="tel"
+              placeholder="0555123456"
+              autoComplete="tel"
             />
-            <FormField
-              control={form.control}
+            <TextField
+              control={control}
               name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>email</FormLabel>
-                  <FormControl>
-                    <Input type="email" placeholder="John" {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label="Email"
+              type="email"
+              placeholder="nom@exemple.com"
+              autoComplete="email"
             />
-            <FormField
-              control={form.control}
+            <TextField
+              control={control}
               name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>password</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="password"
-                      placeholder="Enter your password"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label="Mot de passe"
+              type="password"
+              autoComplete="new-password"
             />
-            <FormField
-              control={form.control}
+            <TextField
+              control={control}
               name="password2"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Confirmer password</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="password"
-                      placeholder="Re-enter your password"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              label="Confirmer le mot de passe"
+              type="password"
+              autoComplete="new-password"
             />
-
-            <Link href="/">
-              <Button className="w-full" variant="outline" type="button">
-                Cancel
-              </Button>
-            </Link>
-            <Button className="w-full" onClick={() => goNext(1)} type="button">
-              Continue
-            </Button>
           </div>
-        </div>
-        <div className={step == 1 ? "block" : "hidden"}>
-          <h1 className="text-4xl mt-[35px]">Dites-nous en plus sur vous</h1>
-          <p className="text-[13px] text-[#A3A9AF] mt-[23px]">
-            Quel est votre niveau scolaire ?
-          </p>
-          <FormField
-            control={form.control}
+        )}
+        {step === 1 && (
+          <RadioCards
+            control={control}
             name="level"
-            render={({ field }) => (
-              <FormItem className="space-y-3 py-6">
-                <FormControl>
-                  <RadioGroup
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                    className="flex flex-col space-y-1"
-                  >
-                    <label
-                      className={`flex items-center justify-between flex-row-reverse space-x-3 space-y-0 p-6 border rounded-lg ring-2 ${
-                        form.getValues("level") == "lycee"
-                          ? "ring-primary"
-                          : "ring-gray-400"
-                      }`}
-                    >
-                      <FormControl>
-                        <RadioGroupItem value="lycee" />
-                      </FormControl>
-                      <FormLabel className="font-normal">Lycee</FormLabel>
-                    </label>
-
-                    <label
-                      className={`flex items-center justify-between flex-row-reverse space-x-3 space-y-0 p-6 border rounded-lg ring-2 ${
-                        form.getValues("level") == "cem"
-                          ? "ring-primary"
-                          : "ring-gray-400"
-                      }`}
-                    >
-                      <FormControl>
-                        <RadioGroupItem value="cem" />
-                      </FormControl>
-                      <FormLabel className="font-normal">College</FormLabel>
-                    </label>
-                  </RadioGroup>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
+            label="Niveau scolaire"
+            options={LEVEL_OPTIONS}
+            onChange={() => form.setValue("year", "1")}
           />
-
-          <div className="grid md:grid-cols-2 gap-3">
-            <Button
-              className="w-full"
-              variant="outline"
-              type="button"
-              onClick={() => setStep(0)}
-            >
-              Previous
-            </Button>
-            <Button className="w-full" type="button" onClick={() => setStep(2)}>
-              Continue
-            </Button>
-          </div>
-        </div>
-        <div className={step == 2 ? "block" : "hidden"}>
-          <h1 className="text-4xl mt-[35px]">Signup</h1>
-          <p className="text-[13px] text-[#A3A9AF] mt-[23px]">
-            Entrez vos détails ci-dessous pour créer votre compte et commencer
-          </p>
-          <FormField
-            control={form.control}
+        )}
+        {step === 2 && (
+          <RadioCards
+            control={control}
             name="year"
-            render={({ field }) => (
-              <FormItem className="space-y-3 py-6">
-                <FormControl>
-                  <RadioGroup
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                    className="flex flex-col space-y-1"
-                  >
-                    <label
-                      className={`flex items-center justify-between flex-row-reverse space-x-3 space-y-0 p-6 border rounded-lg ring-2 ${
-                        form.getValues("year") == "1"
-                          ? "ring-primary"
-                          : "ring-gray-400"
-                      }`}
-                    >
-                      <FormControl>
-                        <RadioGroupItem value="1" />
-                      </FormControl>
-                      <FormLabel className="font-normal ">
-                        premiere annee
-                      </FormLabel>
-                    </label>
-                    <label
-                      className={`flex items-center justify-between flex-row-reverse space-x-3 space-y-0 p-6 border rounded-lg ring-2 ${
-                        form.getValues("year") == "2"
-                          ? "ring-primary"
-                          : "ring-gray-400"
-                      }`}
-                    >
-                      <FormControl>
-                        <RadioGroupItem value="2" />
-                      </FormControl>
-                      <FormLabel className="font-normal ">
-                        deuxieme annee
-                      </FormLabel>
-                    </label>
-                    <label
-                      className={`flex items-center justify-between flex-row-reverse space-x-3 space-y-0 p-6 border rounded-lg ring-2 ${
-                        form.getValues("year") == "3"
-                          ? "ring-primary"
-                          : "ring-gray-400"
-                      }`}
-                    >
-                      <FormControl>
-                        <RadioGroupItem value="3" />
-                      </FormControl>
-                      <FormLabel className="font-normal ">
-                        troisieme annee
-                      </FormLabel>
-                    </label>
-                    {form.getValues("level") == "cem" && (
-                      <label
-                        className={`flex items-center justify-between flex-row-reverse space-x-3 space-y-0 p-6 border rounded-lg ring-2 ${
-                          form.getValues("year") == "4"
-                            ? "ring-primary"
-                            : "ring-gray-400"
-                        }`}
-                      >
-                        <FormControl>
-                          <RadioGroupItem value="4" />
-                        </FormControl>
-                        <FormLabel className="font-normal">
-                          quatrieme annee
-                        </FormLabel>
-                      </label>
-                    )}
-                  </RadioGroup>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
+            label="Année scolaire"
+            options={yearOptions(level)}
           />
-          <div className="grid md:grid-cols-2 gap-3">
-            <Button
-              className="w-full"
-              variant="outline"
-              type="button"
-              onClick={() => setStep(1)}
-            >
-              Previous
-            </Button>
-            <Button
-              className="w-full"
-              type={form.getValues("level") == "cem" ? "submit" : "button"}
-              onClick={() => {
-                if (form.getValues("level") == "cem") return;
-                else setStep(3);
-              }}
-            >
-              {form.getValues("level") == "cem"
-                ? loading
-                  ? "Submiting"
-                  : "Submit"
-                : "Continue"}
-            </Button>
-          </div>
-        </div>
-        <div className={step == 3 ? "block" : "hidden"}>
-          <h1 className="text-4xl mt-[35px]">Signup</h1>
-          <p className="text-[13px] text-[#A3A9AF] mt-[23px]">
-            Entrez vos détails ci-dessous pour créer votre compte et commencer
-          </p>
+        )}
+        {step === 3 && (
+          <RadioCards control={control} name="major" label="Spécialité" options={MAJOR_OPTIONS} />
+        )}
 
-          <FormField
-            control={form.control}
-            name="major"
-            render={({ field }) => (
-              <FormItem className="space-y-3 py-6">
-                <FormControl>
-                  <RadioGroup
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                    className="flex flex-col space-y-1"
-                  >
-                    <label
-                      className={`flex items-center justify-between flex-row-reverse space-x-3 space-y-0 p-6 border rounded-lg ring-2 ${
-                        form.getValues("major") == "math"
-                          ? "ring-primary"
-                          : "ring-gray-400"
-                      }`}
-                    >
-                      <FormControl>
-                        <RadioGroupItem value="math" />
-                      </FormControl>
-                      <FormLabel className="font-normal ">matheleme</FormLabel>
-                    </label>
-                    <label
-                      className={`flex items-center justify-between flex-row-reverse space-x-3 space-y-0 p-6 border rounded-lg ring-2 ${
-                        form.getValues("major") == "science"
-                          ? "ring-primary"
-                          : "ring-gray-400"
-                      }`}
-                    >
-                      <FormControl>
-                        <RadioGroupItem value="science" />
-                      </FormControl>
-                      <FormLabel className="font-normal ">
-                        Scientifique
-                      </FormLabel>
-                    </label>
-                    <label
-                      className={`flex items-center justify-between flex-row-reverse space-x-3 space-y-0 p-6 border rounded-lg ring-2 ${
-                        form.getValues("major") == "lettre"
-                          ? "ring-primary"
-                          : "ring-gray-400"
-                      }`}
-                    >
-                      <FormControl>
-                        <RadioGroupItem value="lettre" />
-                      </FormControl>
-                      <FormLabel className="font-normal ">lettre</FormLabel>
-                    </label>
-                    <label
-                      className={`flex items-center justify-between flex-row-reverse space-x-3 space-y-0 p-6 border rounded-lg ring-2 ${
-                        form.getValues("major") == "gestion"
-                          ? "ring-primary"
-                          : "ring-gray-400"
-                      }`}
-                    >
-                      <FormControl>
-                        <RadioGroupItem value="gestion" />
-                      </FormControl>
-                      <FormLabel className="font-normal">gestion</FormLabel>
-                    </label>
-                  </RadioGroup>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <div className="grid md:grid-cols-2 gap-3">
-            <Button
-              className="w-full"
-              variant="outline"
-              type="button"
-              onClick={() => setStep(2)}
-            >
-              Previous
+        <div className="grid md:grid-cols-2 gap-3">
+          {step === 0 ? (
+            <Button variant="outline" asChild>
+              <Link href="/">Annuler</Link>
             </Button>
-            <Button className="w-full" type="submit">
-              {loading ? "Submiting" : "Submit"}
+          ) : (
+            <Button variant="outline" type="button" onClick={() => setStep(step - 1)}>
+              Précédent
             </Button>
-          </div>
+          )}
+          <Button disabled={formState.isSubmitting}>
+            {step < lastStep ? "Continuer" : formState.isSubmitting ? "Envoi..." : "S'inscrire"}
+          </Button>
         </div>
       </form>
     </Form>

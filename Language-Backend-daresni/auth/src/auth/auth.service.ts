@@ -35,20 +35,22 @@ export class AuthService {
     @InjectModel(Prof.name) private readonly profModel: Model<Prof>,
     private readonly jwtService: JwtService,
   ) {
-    // Configure API key authorization: apiKey
-   /* const apiInstance = new TransactionalEmailsApi();
-    apiInstance.setApiKey(
-      TransactionalEmailsApiApiKeys.apiKey,
-      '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',
-    );
-    this.sendinblue = apiInstance;
+    // Les clés viennent de l'environnement (voir .env.example), jamais du code
+    if (process.env.BREVO_API_KEY) {
+      this.sendinblue = new TransactionalEmailsApi();
+      this.sendinblue.setApiKey(
+        TransactionalEmailsApiApiKeys.apiKey,
+        process.env.BREVO_API_KEY,
+      );
+    }
 
-    cloudinary.config({
-      cloud_name: 'dyn2inrwa',
-      api_key: '441946785589818',
-      api_secret: 'jJqdGSfVTbicvJ3dvTyD2tk7RLE',
-      
-    });*/
+    if (process.env.CLOUDINARY_API_SECRET) {
+      cloudinary.config({
+        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+        api_key: process.env.CLOUDINARY_API_KEY,
+        api_secret: process.env.CLOUDINARY_API_SECRET,
+      });
+    }
   }
 
   //prof signup
@@ -73,7 +75,7 @@ export class AuthService {
     await prof.save();
 
     const token = this.jwtService.sign({ email: user.email, id: user.id });
-    const tokenUrl = `${process.env.BASE_URL}/activate?token=${token}`;
+    const tokenUrl = `${process.env.BASE_URL}/activate/${token}`;
 
     try {
       await this.sendActivationEmail(createUserDto.email, tokenUrl);
@@ -100,14 +102,14 @@ export class AuthService {
     const user = new this.userModel({
       email: createUserDto.email,
       password: hashedPassword,
-      role: createUserDto.role,
+      role: 'student', // jamais fourni par le client
     });
     await user.save();
 
     const student = new this.studentModel({ ...userData, user: user._id });
     await student.save();
     const token = this.jwtService.sign({ email: user.email, id: user.id });
-    const tokenUrl = `${process.env.BASE_URL}/verify/activate?token=${token}`;
+    const tokenUrl = `${process.env.BASE_URL}/activate/${token}`;
 
     try {
       await this.sendActivationEmail(createUserDto.email, tokenUrl);
@@ -136,17 +138,28 @@ export class AuthService {
     return this.jwtService.sign({ email: user.email, id: user.id });
   }
 
-  //decode token for get user
-  decodeToken(token: string) {
-    return this.jwtService.decode(token);
+  // vérifie la signature et l'expiration du jeton puis renvoie son contenu
+  verifyToken(token?: string): { id: string; email: string } {
+    if (!token) {
+      throw new UnauthorizedException('No token provided');
+    }
+    try {
+      return this.jwtService.verify(token.replace(/^Bearer /i, ''));
+    } catch {
+      throw new UnauthorizedException('Invalid token');
+    }
   }
   // very user role
   async verifyUserRole(id: string, role: string): Promise<boolean> {
     const user = await this.userModel.findById(id);
-    return user.role == role;
+    return user?.role === role;
   }
   // send activation email
   async sendActivationEmail(email: string, tokenUrl: string): Promise<any> {
+    if (!this.sendinblue) {
+      console.warn("BREVO_API_KEY absent : e-mail d'activation non envoyé");
+      return;
+    }
     const templateId: number = parseInt('1');
 
     const message: SendSmtpEmail = new SendSmtpEmail();
@@ -166,7 +179,7 @@ export class AuthService {
 
   // verify user account after sending the email
   async verifyUser(token: string): Promise<any> {
-    const decodedToken = this.jwtService.verify(token);
+    const decodedToken = this.verifyToken(token);
     const userId = decodedToken.id;
 
     const user = await this.userModel.findById(userId);
@@ -183,7 +196,10 @@ export class AuthService {
   async getUserInfoById(id: string) {
     try {
       const user = await this.userModel.findById(id);
-  
+      if (!user) {
+        throw new NotFoundException('User not found');
+      }
+
       if (user.role === "prof") {
         const prof = await this.profModel.findOne({ user: id });
         return prof;
@@ -233,7 +249,7 @@ export class AuthService {
 
   async getProfInfoByIdUser(id:string){
     try{
-      const prof=await this.profModel.findOne()
+      const prof=await this.profModel.findOne({ user: id })
       return prof
     }catch(err){
       console.log(err)

@@ -1,15 +1,12 @@
-import { ScrollArea } from "@/components/ui/scroll-area";
-import Sidebar from "./_components/Sidebar";
-import DashboardHeader from "./_components/DashboardHeader";
+import { redirect } from "next/navigation";
+import { GetUserType } from "@/actions/client/auth";
+import DashboardLayout from "@/components/dashboard/DashboardLayout";
 
-export default function RootLayout({ children }) {
-  return (
-    <main className="flex">
-      <Sidebar />
-      <ScrollArea className="flex-grow flex flex-col h-screen bg-[#e4d9ff26]">
-        <DashboardHeader />
-        <div className="flex-grow p-8">{children}</div>
-      </ScrollArea>
-    </main>
-  );
+// le rôle dépend de la session : jamais de rendu statique
+export const dynamic = "force-dynamic";
+
+export default async function AdminLayout({ children }) {
+  if ((await GetUserType()) !== "admin") redirect("/signin");
+
+  return <DashboardLayout role="admin">{children}</DashboardLayout>;
 }

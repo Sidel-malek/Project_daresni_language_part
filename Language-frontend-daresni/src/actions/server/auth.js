@@ -7,16 +7,17 @@ import { isRedirectError } from "next/dist/client/components/redirect";
 
 export async function verifyEmail(token) {
   try {
-    let { data } = await axios.post(
+    await axios.post(
       "http://localhost:3001/auth/verify",
       {},
       { headers: { Authorization: token } }
     );
-    redirect("/signin");
   } catch (error) {
     console.log(error.message);
-    return error.message;
+    return error.response?.data?.message ?? error.message;
   }
+  // hors du try : redirect() fonctionne en levant une exception
+  redirect("/signin");
 }
 
 export async function authenticate(data) {
@@ -50,5 +51,5 @@ export async function authenticate(data) {
 }
 
 export async function handleLogout() {
-  await signOut();
+  await signOut({ redirectTo: "/signin" });
 }

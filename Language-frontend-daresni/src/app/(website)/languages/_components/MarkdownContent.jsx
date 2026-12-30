@@ -8,7 +8,7 @@ export default function MarkdownContent({ step }) {
         components={{
           h2: Heading2,
         }}
-        className="space-y-3"
+        className="space-y-3 leading-7 [&_strong]:[unicode-bidi:isolate] [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_blockquote]:border-l-4 [&_blockquote]:border-primary [&_blockquote]:pl-4 [&_blockquote]:text-gray-600"
       >
         {step?.content}
       </Markdown>

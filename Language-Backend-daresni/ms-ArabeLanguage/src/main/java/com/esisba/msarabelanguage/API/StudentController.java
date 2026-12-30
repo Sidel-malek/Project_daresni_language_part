@@ -58,12 +58,16 @@ public class StudentController {
             if (language.getLevels() != null && !language.getLevels().isEmpty()) {
                 LanguageDTO languageDTO = new LanguageDTO();
 
-                Optional<StudentInfo> StudentInfoOp = language.getStudentInfos().stream()
+                List<StudentInfo> studentInfos = language.getStudentInfos() == null
+                        ? new ArrayList<>() : language.getStudentInfos();
+                Optional<StudentInfo> StudentInfoOp = studentInfos.stream()
                         .filter(idStudentAndExamexist -> idStudentAndExamexist.getIdStudent().equalsIgnoreCase(studentAuth.getId()))
                         .findFirst();
                 if (StudentInfoOp.isPresent()) {
                     StudentInfo studentInfo = StudentInfoOp.get();
-                    languageDTO.setLevelName(language.getLevels().get( studentInfo.getCurrentLevel()).getName());
+                    languageDTO.setLevelName(language.getLevels().get(
+                            // a level may have been moved to another language
+                            Math.min(studentInfo.getCurrentLevel(), language.getLevels().size() - 1)).getName());
                     languageDTO.setCurrentStep(studentInfo.getCurrentStep());
                 }else{
                     languageDTO.setLevelName(language.getLevels().get(0).getName());
@@ -263,9 +267,6 @@ public class StudentController {
     //5 download exam of level
     @GetMapping("/{langId}/downloadExam")
     ResponseEntity<?> downloadedExam( @PathVariable("langId") String langId , @RequestHeader("Authorization") String token) {
-        System.out.println("Token: " + token);
-        System.out.println("Language ID: " + langId);
-
         Student student = studentRepository.findByIdStudent(studentProxy.getEtudiant(token).getId());
         Language language = languageRepository.findByIdLang(langId);
 
@@ -350,7 +351,7 @@ public class StudentController {
         if (currentStep + 1 == level.getSteps().size()) {
 
             if (level.getExamFile() != null) {
-                return ResponseEntity.status(HttpStatus.OK).body("http://localhost:8090/file/display/"+level.getExamFile());
+                return ResponseEntity.status(HttpStatus.OK).body(level.getExamFile());
             } else {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).body("No exam found");
             }

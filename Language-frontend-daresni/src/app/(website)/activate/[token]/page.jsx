@@ -3,18 +3,18 @@ import { verifyEmail } from "@/actions/server/auth";
 import Link from "next/link";
 import Footer from "../../_components/Footer";
 
-export default async function page({ params }) {
+export default async function Page({ params }) {
   let error = await verifyEmail(params.token);
   return (
     <>
-      <main className="container">
-        <h1>Error occured while activating your account</h1>
+      <main className="container py-16 space-y-4">
+        <h1>L&apos;activation du compte a échoué</h1>
         <p>
-          <strong>Error:</strong> {error}
+          <strong>Erreur :</strong> {error}
         </p>
-        <Link href="/signin">
-          <Button>Go To Login</Button>
-        </Link>
+        <Button asChild>
+          <Link href="/signin">Se connecter</Link>
+        </Button>
       </main>
       <Footer />
     </>

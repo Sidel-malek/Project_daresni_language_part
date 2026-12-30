@@ -1,2 +1,7 @@
 */node_modules
 */dist
+*.env
+uploads/
+
+# fichiers envoyes par les utilisateurs (examens, solutions)
+ms-ArabeLanguage/ms-ArabeLanguage/

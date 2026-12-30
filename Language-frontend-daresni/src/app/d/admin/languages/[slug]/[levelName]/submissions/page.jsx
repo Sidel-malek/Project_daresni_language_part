@@ -1,62 +1,31 @@
-"use client"
-import React from "react";
+import Link from "next/link";
+import { FaLink } from "react-icons/fa";
+import { getSubmissions } from "@/actions/client/language";
 import {
   Table,
   TableBody,
-  TableCaption,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { getSubmissions , upGradeStudent } from "@/actions/client/language";
+import { languageLabel, subjectLabel } from "@/lib/languages";
+import ReviewButtons from "./ReviewButtons";
 
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { FaLink } from "react-icons/fa";
-import { useEffect,useState  } from "react";
-import { useRouter } from "next/navigation";
-
-
-export default function page({params}) {
-  const router = useRouter();
-
-  async function passClick (idLang  ,idStudent){
-    try {
-      const responseData = await upGradeStudent(idLang  ,idStudent );
-     // console.log(responseData);
-      router.refresh();
-    } catch (error) {
-      console.error(error);
-    }
-  };
-    
-  const [submissions, setSubmissions] = useState([]);
-  useEffect(() => {
-    const fetchDataFromApi = async () => {
-      try {
-        const responseData = await getSubmissions(params.slug , params.levelName);
-        setSubmissions(responseData);
-      } catch (error) {
-        console.error(error);
-      }
-    };
-
-    fetchDataFromApi();
-  }, []); 
+export default async function Page({ params }) {
+  const levelName = decodeURIComponent(params.levelName);
+  const submissions = await getSubmissions(params.slug, levelName);
 
   return (
     <div>
-      <h1 className="font-bold text-xl mb-8">Liste des soumissions</h1>
+      <h1 className="font-bold text-xl mb-8">Soumissions du niveau {levelName}</h1>
       <hr />
       <Table>
-        <TableCaption>La liste des soumissions.</TableCaption>
         <TableHeader>
           <TableRow>
-            <TableHead>Etudiant</TableHead>
+            <TableHead>Étudiant</TableHead>
+            <TableHead>Langue</TableHead>
             <TableHead>Sujet</TableHead>
-            <TableHead>Niveau</TableHead>
             <TableHead>Document</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
@@ -64,43 +33,39 @@ export default function page({params}) {
         <TableBody>
           {submissions?.map((item) => (
             <TableRow key={item.idStudent}>
-              <TableCell className="font-medium flex gap-2 items-center">
-                <Avatar className="h-[42px] w-[42px]">
-                  <AvatarImage src={item.image} alt="profile image" />
-                  <AvatarFallback>SC</AvatarFallback>
-                </Avatar>
-                <div>
-                  <p>{item.name}</p>
-                  <p className="text-xs text-gray-400">{item.email}</p>
-                </div>
+              <TableCell>
+                <p className="font-medium">
+                  {item.name} {item.familyname}
+                </p>
+                <p className="text-xs text-gray-500">{item.email}</p>
               </TableCell>
-              <TableCell>{item.linguistic}</TableCell>
-              <TableCell>{item.levelName}</TableCell>
-
-              <TableCell >
+              <TableCell>{languageLabel(item.language)}</TableCell>
+              <TableCell>{subjectLabel(item.linguistic)}</TableCell>
+              <TableCell>
                 <Link
-                 href={
-                  { pathname :item.examnSolutionPath,
-                    query : {
-                      language : item.language,
-                   }}
-                   }
-                  _target="_blank"
-                  className="flex gap-2 text-blue items-center"
+                  href={{
+                    pathname: `/d/admin/languages/${params.slug}/${params.levelName}/${encodeURIComponent(item.examnSolutionPath)}`,
+                    query: { language: item.language },
+                  }}
+                  className="flex gap-2 text-primary items-center"
                 >
                   <FaLink /> Lire le document
                 </Link>
               </TableCell>
-              <TableCell className="text-right space-x-2">
-                <Button onClick = {()=>passClick(params.slug ,item.idStudent)} className="bg-green-500 hover:bg-green-600">
-                  Pass
-                </Button>
-                <Button variant="destructive">Fail</Button>
+              <TableCell className="text-right">
+                <ReviewButtons idLang={params.slug} idStudent={item.idStudent} />
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+      {!submissions?.length && (
+        <p className="text-center text-sm text-gray-500 mt-8">
+          {submissions
+            ? "Aucune soumission à corriger."
+            : "Impossible de charger les soumissions. Réessayez dans un instant."}
+        </p>
+      )}
     </div>
   );
 }

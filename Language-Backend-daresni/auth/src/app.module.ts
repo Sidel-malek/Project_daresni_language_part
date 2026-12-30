@@ -20,7 +20,7 @@ import { KafkaModule } from './kafka/kafka.module';
     KafkaModule,
     AuthModule,
     UserModule,
-    MongooseModule.forRoot('mongodb+srv://<username>:<password>@darisnicluster0.oo896.mongodb.net/bdd'),
+    MongooseModule.forRoot(process.env.MONGODB_URI),
     EurekaModule.forRoot({
       eureka: {
         host: process.env.EUREKA_SERVER_HOST ||'localhost',

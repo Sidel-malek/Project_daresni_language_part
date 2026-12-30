@@ -7,7 +7,9 @@ describe('UserController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UserController],
-    }).compile();
+    })
+      .useMocker(() => ({})) // dépendances simulées
+      .compile();
 
     controller = module.get<UserController>(UserController);
   });

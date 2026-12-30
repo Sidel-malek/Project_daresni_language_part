@@ -3,9 +3,12 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Param,
   Post,
   Req,
+  UnauthorizedException,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { Request } from 'express';
@@ -16,7 +19,7 @@ import { ProfDTO } from './DTO/Prof.dto';
 import { StudentDTO } from './DTO/Student.dto';
 import { ProducerService } from 'src/kafka/producer/producer.service';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { use } from 'passport';
+import { JwtAuthGuard } from 'src/Guards/JwtAuthGuard';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService,private readonly producerService:ProducerService) {}
@@ -81,14 +84,14 @@ export class AuthController {
   @Get('user')
   async getUser(@Req() request: Request) {
     const token = request.headers.authorization;
-    return this.authService.decodeToken(token);
+    return this.authService.verifyToken(token);
   }
   // very role of the user
   @Get('user/:role')
   async getUserWithRole(@Req() request: Request) {
     const token = request.headers.authorization;
     const role = request.params.role;
-    const decoded = this.authService.decodeToken(token);
+    const decoded = this.authService.verifyToken(token);
     const verified = await this.authService.verifyUserRole(decoded.id, role);
     if (verified) {
       return decoded;
@@ -107,11 +110,12 @@ export class AuthController {
   @Get('getInfoUser')
   async getUserInfo(@Req() request: Request) {
     const token = request.headers.authorization;
-    const decoded = this.authService.decodeToken(token);
+    const decoded = this.authService.verifyToken(token);
     return await this.authService.getUserInfoById(decoded.id)
   }
   
 
+  @UseGuards(JwtAuthGuard)
   @Post('upload')
   @UseInterceptors(FileInterceptor('picture')) 
   async uploadFile(@UploadedFile() file: Express.Multer.File) {
@@ -130,13 +134,17 @@ export class AuthController {
   @Get('userRole')
   async getUsreRole(@Req() request: Request) {
     const token = request.headers.authorization;
-    const decoded = this.authService.decodeToken(token);
+    const decoded = this.authService.verifyToken(token);
     const user=await this.authService.GetUserById(decoded.id)
+    if (!user) {
+      throw new UnauthorizedException('Invalid token');
+    }
     return user.role
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('profInfo/:id')
-  async getProfInfoByIdProf(id:string) {
+  async getProfInfoByIdProf(@Param('id') id:string) {
     
     const user=await this.authService.getProfInfoByIdUser(id)
     return user

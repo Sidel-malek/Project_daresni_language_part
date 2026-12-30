@@ -1,5 +1,5 @@
 export const authConfig = {
-  secret: "Top@Secret",
+  secret: process.env.AUTH_SECRET,
   pages: {
     signIn: "/signin",
   },

@@ -13,10 +13,16 @@ export const sigupStudent = async (body) => {
       "http://localhost:3001/auth/signup/student",
       body
     );
-    console.log(res);
-    return res.data;
+    return { success: true, data: res.data };
   } catch (err) {
-    console.log(err);
+    console.error(err.message);
+    return {
+      success: false,
+      message:
+        err.response?.status === 409
+          ? "Un compte existe déjà avec cet email"
+          : "Inscription impossible, veuillez réessayer",
+    };
   }
 };
 
@@ -30,7 +36,7 @@ export const signinUser = async (body) => {
       );
       resolve(data);
     } catch (err) {
-      console.log(err.message);
+      console.error(err.message);
       resolve(null);
     }
   });
@@ -47,21 +53,19 @@ export const GetUserType = async () => {
     });
     return res.data;
   } catch (err) {
-    console.log(err.message);
+    console.error(err.message);
   }
 };
 
 export const singupProf = async (body) => {
   try {
-    console.log("body is", body);
     const res = await axios.post(
       "http://localhost:3001/auth/signup/prof",
       body
     );
-    console.log(res);
     return res.data;
   } catch (err) {
-    console.log(err);
+    console.error(err.message);
   }
 };
 
@@ -74,20 +78,18 @@ export const getProfId = async (body) => {
         Authorization: session.accessToken,
       },
     });
-    console.log(res.data);
     return res.data;
   } catch (err) {
-    console.log(err);
+    console.error(err.message);
   }
 };
 
 export const getProfInfo = async (id) => {
   try {
     const res = await axios.get(`http://localhost:3001/auth/profInfo/${id}`);
-    console.log(res.data);
     return res.data;
   } catch (err) {
-    console.log(err);
+    console.error(err.message);
   }
 };
 
@@ -95,7 +97,7 @@ import { _fetch } from "@/lib/fetch-api";
 import { revalidatePath, revalidateTag } from "next/cache";
 export const getAllProf = async () => {
   try {
-    let res = await _fetch(`http://localhost:3001/user/profs`,false,{method:"GET",next:{tags:['getProf']}});
+    let res = await _fetchWithToken(`http://localhost:3001/user/profs`,false,{method:"GET",next:{tags:['getProf']}});
     res=await res.json()
       return{
         success:true,
@@ -130,5 +132,39 @@ export const validateProf = async (idP) => {
       success:false,
       data:err.message
     }
+  }
+};
+
+// met à jour le profil, puis l'email et le mot de passe s'ils ont changé
+export const updateStudentProfile = async ({ email, password, phone, year, ...profile }) => {
+  try {
+    const session = await auth();
+    if (!session) throw new Error("unauthorized");
+    const headers = { Authorization: session.accessToken };
+    const { data: current } = await axios.get("http://localhost:3001/auth/getInfoUser", {
+      headers,
+    });
+
+    const account = {};
+    if (email !== current.email) account.email = email;
+    if (password) account.password = password;
+    if (Object.keys(account).length)
+      await axios.put(`http://localhost:3001/user/${current.user}`, account, { headers });
+
+    await axios.put(
+      `http://localhost:3001/user/student/${current._id}`,
+      { ...profile, phone: Number(phone), year: Number(year) },
+      { headers }
+    );
+    return { success: true };
+  } catch (err) {
+    console.error(err.message);
+    return {
+      success: false,
+      message:
+        err.response?.status === 409
+          ? "Cet email est déjà utilisé"
+          : "Une erreur est survenue, veuillez réessayer",
+    };
   }
 };

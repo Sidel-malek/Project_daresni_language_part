@@ -7,7 +7,9 @@ describe('UserService', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [UserService],
-    }).compile();
+    })
+      .useMocker(() => ({})) // dépendances simulées
+      .compile();
 
     service = module.get<UserService>(UserService);
   });

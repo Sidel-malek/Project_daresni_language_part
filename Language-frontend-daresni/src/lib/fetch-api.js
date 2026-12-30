@@ -14,7 +14,7 @@ export  const  _fetchWithToken=async(url,withCach,options)=>{
         ...options,
         cache:withCach ? "force-cache" :"no-store",
         headers:{
-            Authorization:session.accessToken
+            Authorization:session?.accessToken
         }
     }
     )

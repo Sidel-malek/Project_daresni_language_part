@@ -1,153 +1,93 @@
 "use server";
 
 import _axios from "@/lib/axios-config";
-import { _fetchWithToken } from "@/lib/fetch-api";
-import axios from "axios";
 
-axios.defaults.baseURL = 'http://localhost:7777';
+const API = "http://localhost:7777/arabeLanguage";
+const seg = encodeURIComponent;
 
-// language-service
+// lecture : undefined si le service ne répond pas
+async function read(path) {
+  try {
+    return (await _axios.get(API + path)).data;
+  } catch (err) {
+    console.error(`GET ${path}:`, err.message);
+  }
+}
 
-export const CreateLanguage = async (body) => {
-    try {
-      const res = await axios.post('/arabeLanguage/admin/addLevel', body, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-      console.log(res.data);
-      return res.data;
-    } catch (err) {
-      console.log(err);
-    }
+// écriture : { success, message }, avec un message lisible selon le code HTTP
+async function write(method, path, body, messages = {}) {
+  try {
+    await _axios.request({ method, url: API + path, data: body });
+    return { success: true };
+  } catch (err) {
+    console.error(`${method} ${path}:`, err.message);
+    return {
+      success: false,
+      message: messages[err.response?.status] ?? "L'opération a échoué, veuillez réessayer",
+    };
+  }
+}
+
+const LEVEL_ERRORS = {
+  400: "Données invalides : vérifiez la langue, le sujet et le niveau",
+  409: "Ce niveau existe déjà pour cette langue et ce sujet",
 };
 
-// get submissions
-export const getSubmissions = async (idLang, levelName) => {
-    try {
-      const res = await _axios.get(`http://localhost:7777/arabeLanguage/admin/${idLang}/${levelName}/submissions`);
-      console.log(res.data);
-      return res.data;
-    } catch (err) {
-      console.log(err);
-    }
-};
+/***************************  admin *************************************/
 
-// get list of levels
-export const getLevels = async () => {
-    try {
-      const res = await _axios.get('http://localhost:7777/arabeLanguage/admin/levels/all');
-      console.log(res.data);
-      return res.data;
-    } catch (err) {
-      console.log(err);
-    }
-};
+export const getLevels = async () => read("/admin/levels/all");
 
-// get level
-export const getLevel = async (idLang, levelName) => {
-    try {
-      const res = await _axios.get(`http://localhost:7777/arabeLanguage/admin/${idLang}/levels/${levelName}`);
-      console.log(res.data);
-      return res.data;
-    } catch (err) {
-      console.log(err);
-    }
-};
+export const getLevel = async (idLang, levelName) =>
+  read(`/admin/${seg(idLang)}/levels/${seg(levelName)}`);
 
-// update level
-export const updateLevel = async (body, idLang, levelName) => {
-    try {
-      const res = await _axios.put(`http://localhost:7777/arabeLanguage/admin/${idLang}/levels/${levelName}/update`, body, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-      console.log(res.data);
-      return res.data;
-    } catch (err) {
-      console.log(err);
-    }
-};
+export const getSubmissions = async (idLang, levelName) =>
+  read(`/admin/${seg(idLang)}/${seg(levelName)}/submissions`);
 
-// upgrade Student
-export const upGradeStudent = async (idLang, idStudent) => {
-    try {
-      const res = await _axios.post(`http://localhost:7777/arabeLanguage/admin/${idLang}/submissions/${idStudent}/upgradeLevel`);
-      console.log(res.data);
-      return res.data;
-    } catch (err) {
-      console.log(err);
-    }
-};
+export const createLevel = async (body) =>
+  write("post", "/admin/addLevel", body, LEVEL_ERRORS);
+
+export const updateLevel = async (body, idLang, levelName) =>
+  write("put", `/admin/${seg(idLang)}/levels/${seg(levelName)}/update`, body, LEVEL_ERRORS);
+
+export const passStudent = async (idLang, idStudent) =>
+  write("post", `/admin/${seg(idLang)}/submissions/${seg(idStudent)}/upgradeLevel`);
+
+// l'étudiant garde son niveau et peut envoyer une nouvelle solution
+export const rejectSubmission = async (idLang, idStudent) =>
+  write("post", `/admin/${seg(idLang)}/submissions/${seg(idStudent)}/reject`);
 
 /***************************  student *************************************/
 
-// get available languages
-export const getLanguages = async () => {
-    try {
-      const res = await _axios.get('http://localhost:7777/arabeLanguage/student/languages');
-      console.log(res.data);
-      return res.data;
-    } catch (err) {
-      console.log(err);
-    }
-};
+export const getLanguages = async () => read("/student/languages");
 
-// inscription (learn)
+// inscrit l'étudiant si besoin et renvoie les étapes de son niveau
 export const Inscription = async (idLang) => {
-    try {
-      const res = await _axios.post(`http://localhost:7777/arabeLanguage/student/${idLang}/inscription`);
-      console.log(res.data);
-      return res.data;
-    } catch (err) {
-      console.log(err);
-    }
+  try {
+    return (await _axios.post(`${API}/student/${seg(idLang)}/inscription`)).data;
+  } catch (err) {
+    console.error("inscription:", err.message);
+  }
 };
 
-// upgrade Student Level
-export const upgradeStudent = async (idL, idS) => {
-    try {
-      const res = await _axios.post(`http://localhost:7777/arabeLanguage/admin/${idL}/submissions/${idS}/upgradeLevel`);
-      console.log(res.data);
-      return res.data;
-    } catch (err) {
-      console.log(err);
-    }
+export const upgradeStep = async (idLang, step) =>
+  write("post", `/student/${seg(idLang)}/${step}/upgradeStep`);
+
+export const getExam = async (idLang) => {
+  try {
+    const { data } = await _axios.get(`${API}/student/${seg(idLang)}/displayExam`);
+    return { success: true, url: `/api/files/display/${seg(data)}` };
+  } catch (err) {
+    console.error("displayExam:", err.message);
+    const messages = {
+      400: "Terminez toutes les étapes du cours pour accéder à l'examen.",
+      404: "Commencez d'abord ce cours pour accéder à l'examen.",
+    };
+    return {
+      success: false,
+      message: messages[err.response?.status] ?? "Impossible de charger l'examen.",
+    };
+  }
 };
 
-// upgrade Step
-export const upgradeStep = async (idL, ns) => {
-    try {
-      const res = await _axios.post(`http://localhost:7777/arabeLanguage/student/${idL}/${ns}/upgradeStep`);
-      return res.data;
-    } catch (err) {
-      console.log(err);
-    }
-};
-
-// display file exam
-export const displayFile = async (idlang) => {
-    try {
-      const response = await _axios.get(`http://localhost:7777/arabeLanguage/student/${idlang}/displayExam`);
-      return response.data;
-    } catch (err) {
-      console.log(err);
-      return { success: false };
-    }
-};
-
-// upload solution exam file
-export const uploadFile = async (idLang, body) => {
-    try {
-      const res = await _axios.post(`http://localhost:7777/arabeLanguage/student/${idLang}/uploadExamSolution`, body, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-      console.log(res.data);
-      return res.data;
-    } catch (err) {
-      console.log(err);
-    }
-};
+export const uploadSolution = async (idLang, body) =>
+  write("post", `/student/${seg(idLang)}/uploadExamSolution`, body);

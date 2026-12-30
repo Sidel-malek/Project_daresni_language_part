@@ -1,5 +1,5 @@
 
-import { IsEmail, IsNotEmpty, IsString, IsBoolean } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString } from 'class-validator';
 
 export class UserDTO {
   @IsEmail()  
@@ -9,13 +9,5 @@ export class UserDTO {
   @IsString()
   @IsNotEmpty()
   password: string;
-
-  @IsString()
-  @IsNotEmpty()
-  role: string;
-  
-  @IsNotEmpty()
-  @IsBoolean()
-  isActive: boolean;
 
 }

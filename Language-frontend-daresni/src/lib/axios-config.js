@@ -13,7 +13,7 @@ const _axios = axios.create(axiosConfig);
 _axios.interceptors.request.use(
   async function (config) {
     let session = await auth();
-    if (session.accessToken) {
+    if (session?.accessToken) {
       return {
         ...config,
         headers: { Authorization: `${session.accessToken}` },

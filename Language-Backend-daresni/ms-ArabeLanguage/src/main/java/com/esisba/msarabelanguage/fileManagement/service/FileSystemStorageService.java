@@ -16,6 +16,9 @@ import org.springframework.core.io.UrlResource;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.io.InputStream;
+
 
 @Service
 public class FileSystemStorageService implements IFileSytemStorage {
@@ -42,12 +45,24 @@ public class FileSystemStorageService implements IFileSytemStorage {
 
     @Override
     public String saveFile(MultipartFile file) {
+        try (InputStream content = file.getInputStream()) {
+            return saveFile(content, file.getOriginalFilename());
+        } catch (IOException e) {
+            throw new RuntimeException("Could not upload file", e);
+        }
+    }
+
+    @Override
+    public String saveFile(InputStream content, String originalName) {
         try {
-            String fileName = file.getOriginalFilename();
+            // ne garder que le nom, sans chemin ni caractère spécial
+            String fileName = String.valueOf(originalName)
+                    .replaceAll("^.*[/\\\\]", "")
+                    .replaceAll("[^\\p{L}\\p{M}\\p{N}._ -]", "_");
             String uniqueFilename = System.currentTimeMillis() + "_" + fileName;
             Path dfile = this.dirLocation.resolve(uniqueFilename);
 
-            Files.copy(file.getInputStream(), dfile,StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(content, dfile, StandardCopyOption.REPLACE_EXISTING);
             return uniqueFilename ;
 
         } catch (Exception e) {
@@ -59,6 +74,9 @@ public class FileSystemStorageService implements IFileSytemStorage {
     public Resource loadFile(String fileName) {
         try {
             Path file = this.dirLocation.resolve(fileName).normalize();
+            if (!file.startsWith(this.dirLocation)) {
+                throw new RuntimeException("Invalid file name");
+            }
             Resource resource = new UrlResource(file.toUri());
 
             if (resource.exists() || resource.isReadable()) {

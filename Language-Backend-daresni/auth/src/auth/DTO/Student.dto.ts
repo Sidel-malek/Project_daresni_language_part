@@ -1,6 +1,7 @@
 
 
-import { IsString, IsEmail, IsNotEmpty, IsPhoneNumber, IsNumber, IsOptional } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsString, IsEmail, IsNotEmpty, IsNumber, IsOptional } from 'class-validator';
 
 export class StudentDTO {
   @IsString()
@@ -15,14 +16,16 @@ export class StudentDTO {
   @IsNotEmpty()
   email: string;
 
-  @IsPhoneNumber()
+  @Type(() => Number)
+  @IsNumber()
   @IsOptional()
-  phone?: string;
+  phone?: number;
 
   @IsString()
   @IsNotEmpty()
   level: string;
 
+  @Type(() => Number)
   @IsNumber()
   @IsNotEmpty()
   year: number;
@@ -31,5 +34,6 @@ export class StudentDTO {
   major: string;
   
   @IsString()
-  languageLevel: string;
+  @IsOptional()
+  languageLevel?: string;
 }

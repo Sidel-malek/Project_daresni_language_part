@@ -1,35 +1,31 @@
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { saveCheckpoint } from "./nextServerAction";
-import { redirect  } from "next/navigation";
+import { redirect } from "next/navigation";
 import { upgradeStep } from "@/actions/client/language";
+import { Button } from "@/components/ui/button";
 
 export default function Buttons({ slug, step, length }) {
+  async function next() {
+    "use server";
+    await upgradeStep(slug, step);
+    redirect(`/languages/${slug}/${step + 1}`);
+  }
 
   return (
     <div className="flex gap-3 justify-end mt-8">
-      <Link href={`/languages/${slug}/${step > 0 ? step - 1 : step}`}>
-        <Button variant="outline" disabled={step == 0}>
-          Previous
+      {step > 0 && (
+        <Button variant="outline" asChild>
+          <Link href={`/languages/${slug}/${step - 1}`}>Précédent</Link>
         </Button>
-      </Link>
-      <form
-        action={async () => {
-          "use server";
-
-          await upgradeStep(slug, step);
-          let formData = new FormData();
-          formData.set(
-            "url",
-            `/languages/${slug}/${step < length - 1 ? step + 1 : step}`
-          );
-
-          saveCheckpoint(formData);
-          redirect(`/languages/${slug}/${step < length - 1 ? step + 1 : step}`);
-        }}
-      >
-        <Button disabled={step == length - 1}>Next</Button>
-      </form>
+      )}
+      {step < length - 1 ? (
+        <form action={next}>
+          <Button>Suivant</Button>
+        </form>
+      ) : (
+        <Button asChild>
+          <Link href={`/d/student/languages/${slug}`}>Passer l&apos;examen</Link>
+        </Button>
+      )}
     </div>
   );
 }

@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  images: {
-    domains: ['localhost'],
+  experimental: {
+    // 1 Mo par defaut : trop peu pour les examens et solutions en PDF
+    serverActions: { bodySizeLimit: '50mb' },
   },
 };
 
